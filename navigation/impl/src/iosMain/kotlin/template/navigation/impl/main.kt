@@ -26,7 +26,8 @@ package template.navigation.impl
 
 import androidx.compose.ui.window.ComposeUIViewController
 
-@Suppress("ktlint:standard:function-naming") // Called from Swift; PascalCase follows the UIViewController factory convention
+// Called from Swift; PascalCase follows the UIViewController factory convention
+@Suppress("FunctionName", "ktlint:standard:function-naming")
 fun MainViewController() = ComposeUIViewController {
     App()
 }

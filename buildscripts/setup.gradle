@@ -16,9 +16,12 @@ def renameConfig = [
         newTemplateAppId         : "com.example.app",
         newMaterialThemeName     : "AppTheme",
 
-        // Set to false to remove Room / Android XR.
+        // Set to false to remove Room, or a form factor's screen and its buttons.
         useRoomKmp               : true,
         useAndroidXR             : true,
+        useAndroidTV             : true,
+        useWearOS                : true,
+        useAndroidAutomotive     : true,
 
         // The template source code depends on these, so they cannot be removed by this script.
         useKoin                  : true,
@@ -28,18 +31,15 @@ def renameConfig = [
 
 // Folders that are never edited or searched.
 def skippedDirs = [".git", ".gradle", ".kotlin", ".idea", "build", "buildscripts", "docs",
-                   "documentation", "kotlin-js-store", "branding"] as Set
+                   "documentation", "dokkaDocs", "kotlin-js-store", "branding"] as Set
 def sourceExtensions = ["kt", "kts", "java", "xml", "swift", "pbxproj", "plist", "pro", "html",
                         "xcscheme"] as Set
 
 /**
  * --------------------------------------------
- * AUTO FIX: PROJECT PATH CHANGE CLEAN
+ * CLEANING
  * --------------------------------------------
  */
-def projectRootMarker = file("${rootDir}/.projectRootPath")
-def currentPath = rootDir.absolutePath
-
 def deleteBuildOutputs
 deleteBuildOutputs = { File dir ->
     dir.eachDir { subDir ->
@@ -59,15 +59,6 @@ def performDeepClean = {
     println "✅ Deep clean completed. Please re-sync the project."
 }
 
-if (projectRootMarker.exists()) {
-    def oldPath = projectRootMarker.text.trim()
-    if (oldPath != currentPath) {
-        println "⚠️ Project folder moved from ${oldPath} to ${currentPath}"
-        performDeepClean()
-    }
-}
-projectRootMarker.text = currentPath
-
 tasks.register("deepClean") {
     group = "Template Setup"
     description = "Removes all build directories and Kotlin caches"
@@ -79,7 +70,7 @@ tasks.register("deepClean") {
 tasks.register("checkProjectPathChange") {
     group = "Template Setup"
     doLast {
-        println "✅ Project path is up to date: ${currentPath}"
+        println "✅ Project path is up to date: ${rootDir.absolutePath}"
     }
 }
 
@@ -165,6 +156,12 @@ def replaceReferences = {
     }
 }
 
+def removeMarkers = {
+    projectFiles(rootDir, []).findAll { it.name.endsWith(".kt") }.each { File file ->
+        removeLines(file, "^\\s*// </?(tv|wear|auto|xr)>")
+    }
+}
+
 def moveSourcePackages = {
     def templateName = renameConfig.templateName
     def newPath = renameConfig.newTemplateAppId.replace(".", "/")
@@ -190,7 +187,27 @@ def moveSourcePackages = {
     }
 }
 
+// Deletes a form factor's screen and every block marked "// <marker>" ... "// </marker>".
+def removeFormFactor = { String marker, String enumEntry, String screen ->
+    println "🧹 Removing ${screen}"
+    def designSystem = "${rootDir}/core/designsystem/src/commonMain/kotlin/${renameConfig.templateName}/core/designsystem"
+    ["AdaptiveMainScreen.kt", "ViewScreen.kt"].each { name ->
+        def source = file("${designSystem}/screens/${name}")
+        editText(source) { String text ->
+            text.replaceAll(/(?ms)^[ \t]*\/\/ <${marker}>\r?\n.*?^[ \t]*\/\/ <\/${marker}>\r?\n/, "")
+        }
+        removeLines(source, "\\.formfactors\\.${screen}\$")
+    }
+    removeLines(file("${designSystem}/model/FormFactorMode.kt"), "^\\s*${enumEntry},")
+    file("${designSystem}/screens/formfactors/${screen}.kt").delete()
+}
+
 def removeUnusedFeatures = {
+    if (!renameConfig.useAndroidTV) removeFormFactor("tv", "TV", "TvScreen")
+    if (!renameConfig.useWearOS) removeFormFactor("wear", "WEAR_OS", "WearOsScreen")
+    if (!renameConfig.useAndroidAutomotive) removeFormFactor("auto", "AUTOMOTIVE", "AutomotiveScreen")
+    if (!renameConfig.useAndroidXR) removeFormFactor("xr", "XR", "XrScreen")
+
     def catalog = file("${rootDir}/gradle/libs.versions.toml")
     if (!renameConfig.useRoomKmp) {
         println "🧹 Removing Room"
@@ -276,6 +293,7 @@ tasks.register('renameTemplate') {
         // Order matters, so these are plain sequential steps rather than task dependencies.
         validateConfig()
         removeUnusedFeatures()
+        removeMarkers()
         replaceReferences()
         moveSourcePackages()
         performDeepClean()
