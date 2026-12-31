@@ -1,74 +1,67 @@
-import java.util.regex.Pattern
-import java.util.regex.Matcher
-
 /**
  * ----------------------------------------------------------------------------
  * KMPStarter SETUP CONFIGURATION
  * ----------------------------------------------------------------------------
  * Update these values to customize your project.
- * Then run: ./gradlew renameTemplate
+ * Commit your work first (the rename edits files in place), then run:
+ *   ./gradlew renameTemplate
  */
 def renameConfig = [
-        // DO NOT CHANGE THESE
         templateName             : "template",
         templateAppId            : "template.app.id",
+        templateProjectName      : "KMPStarter",
         templateMaterialThemeName: "TemplateTheme",
 
-        // MODIFY THE BELOW PROPERTIES
         newTemplateName          : "MyAwesomeApp",
         newTemplateAppId         : "com.example.app",
         newMaterialThemeName     : "AppTheme",
 
-        // Toggle dependencies & form factors (Experimental KMP-aware removal)
-        useKoin                  : true,
-        useKtor                  : true,
+        // Set to false to remove Room, or a form factor's screen and its buttons.
         useRoomKmp               : true,
-        useComposeMultiplatform  : true,
         useAndroidXR             : true,
         useAndroidTV             : true,
         useWearOS                : true,
         useAndroidAutomotive     : true,
+
+        // The template source code depends on these, so they cannot be removed by this script.
+        useKoin                  : true,
+        useKtor                  : true,
+        useComposeMultiplatform  : true,
 ]
+
+// Folders that are never edited or searched.
+def skippedDirs = [".git", ".gradle", ".kotlin", ".idea", "build", "buildscripts", "docs",
+                   "documentation", "dokkaDocs", "kotlin-js-store", "branding"] as Set
+def sourceExtensions = ["kt", "kts", "java", "xml", "swift", "pbxproj", "plist", "pro", "html",
+                        "xcscheme"] as Set
 
 /**
  * --------------------------------------------
- * AUTO FIX: PROJECT PATH CHANGE CLEAN
+ * CLEANING
  * --------------------------------------------
  */
-def performDeepClean = {
-    println "⚠️ Performing deep clean of build artifacts..."
-
-    // Delete root build folder
-    try {
-        ant.delete(dir: "${rootDir}/build")
-    } catch (Exception e) {
-        println "  (Could not remove ${rootDir}/build: ${e.message})"
-    }
-
-    // Deep clean: find and delete all 'build' and '.kotlin' folders
-    def cleanRecursive
-    cleanRecursive = { File dir ->
-        if (!dir.exists()) return
-        dir.eachDir { subDir ->
-            if (subDir.name == "build" || subDir.name == ".kotlin") {
-                println "  - Removing: ${subDir}"
-                try {
-                    ant.delete(dir: subDir)
-                } catch (Exception e) {
-                    println "  (Could not remove ${subDir}: ${e.message})"
-                }
-            } else if (subDir.name != ".git" && subDir.name != ".idea" && subDir.name != ".gradle") {
-                cleanRecursive(subDir)
-            }
+def deleteBuildOutputs
+deleteBuildOutputs = { File dir ->
+    dir.eachDir { subDir ->
+        if (subDir.name == "build" || subDir.name == ".kotlin") {
+            println "  - Removing: ${subDir}"
+            subDir.deleteDir()
+        } else if (subDir.name != ".git" && subDir.name != ".idea" && subDir.name != ".gradle") {
+            deleteBuildOutputs(subDir)
         }
     }
-    cleanRecursive(file(rootDir))
-    println "✅ Deep clean completed."
+}
+
+def performDeepClean = {
+    println "⚠️ Performing deep clean of stale build artifacts..."
+    deleteBuildOutputs(rootDir)
+    new File(rootDir, ".gradle/configuration-cache").deleteDir()
+    println "✅ Deep clean completed. Please re-sync the project."
 }
 
 tasks.register("deepClean") {
     group = "Template Setup"
-    description = "Forcefully removes all build directories and Gradle caches"
+    description = "Removes all build directories and Kotlin caches"
     doLast {
         performDeepClean()
     }
@@ -86,158 +79,164 @@ tasks.register("checkProjectPathChange") {
  * UTILITIES
  * --------------------------------------------
  */
-static def replaceTextInFile(fileName, originalText, newText) {
-    def file = new File(fileName)
-    if (file.exists()) {
-        file.text = file.text.replaceAll(Pattern.quote(originalText), newText)
+def projectFiles
+projectFiles = { File dir, List<File> result ->
+    dir.listFiles().each { child ->
+        if (child.directory) {
+            if (!skippedDirs.contains(child.name)) projectFiles(child, result)
+        } else {
+            result << child
+        }
     }
+    return result
 }
 
-static def removeTextFromFile(fileName, text) {
-    def file = new File(fileName)
+def editText = { File file, Closure<String> transform ->
     if (!file.exists()) return
-    def lines = file.readLines()
-    file.text = ""
-    lines.each { line ->
-        if (!line.contains(text)) {
-            file.append(line + "\n")
-        }
-    }
+    def text = file.getText("UTF-8")
+    def updated = transform(text)
+    if (text != updated) file.setText(updated, "UTF-8")
 }
 
-def allSubprojects = project.subprojects
-
-/**
- * --------------------------------------------
- * RENAME PACKAGE (KMP AWARE - MULTI-MODULE)
- * --------------------------------------------
- */
-def renamePackageTasks = []
-allSubprojects.each { subproj ->
-    def taskName = "renameAppPackage_${subproj.path.replace(':', '_')}"
-    renamePackageTasks << taskName
-    tasks.register(taskName) {
-        doLast {
-            def templateName = renameConfig.templateName
-            def newAppId = renameConfig.newTemplateAppId
-            def newDir = newAppId.replace(".", "/")
-
-            // KMP SourceSets
-            def sourceSets = [
-                    "commonMain", "androidMain", "iosMain", "jvmMain", "wasmJsMain",
-                    "commonTest", "androidTest", "iosTest", "jvmTest", "wasmJsTest",
-                    "androidUnitTest", "main", "test"
-            ]
-
-            sourceSets.each { sourceSet ->
-                ["kotlin", "java"].each { lang ->
-                    def srcDir = file("${subproj.projectDir}/src/${sourceSet}/${lang}")
-                    if (srcDir.exists()) {
-                        // 1. First, replace all package/import strings in ALL files in this source set
-                        srcDir.eachFileRecurse { file ->
-                            if (file.isFile() && (file.name.endsWith(".kt") || file.name.endsWith(".java"))) {
-                                def text = file.text
-                                def updatedText = text.replaceAll(/package\s+${templateName}/, "package ${newAppId}")
-                                                     .replaceAll(/import\s+${templateName}/, "import ${newAppId}")
-                                                     .replaceAll(/(?<![a-zA-Z0-9_])${templateName}\./, "${newAppId}.")
-                                                     .replace(renameConfig.templateMaterialThemeName, renameConfig.newMaterialThemeName)
-                                if (text != updatedText) {
-                                    file.text = updatedText
-                                }
-                            }
-                        }
-
-                        // 2. Then, move the 'template' directory to the new package structure
-                        def oldPkgDir = file("${srcDir}/${templateName}")
-                        if (oldPkgDir.exists()) {
-                            println("📦 Relocating ${subproj.path} ${sourceSet}/${lang} ${templateName} -> ${newDir}")
-                            def newPkgDir = file("${srcDir}/${newDir}")
-                            
-                            // Ensure the parent directory exists
-                            newPkgDir.parentFile.mkdirs()
-                            
-                            ant.move(todir: newPkgDir) {
-                                fileset(dir: oldPkgDir)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+def removeLines = { File file, String regex ->
+    editText(file) { String text -> text.replaceAll(/(?m)^.*(?:${regex}).*\r?\n/, "") }
 }
 
 /**
  * --------------------------------------------
- * REPLACE REFERENCES
+ * RENAME STEPS
  * --------------------------------------------
  */
-tasks.register('replaceTemplateReferences') {
-    group "Template Setup"
-    doLast {
-        allSubprojects.each { subproj ->
-            // Manifests
-            def manifests = fileTree(dir: "${subproj.projectDir}/src", include: "**/AndroidManifest.xml")
-            manifests.each { manifest ->
-                println "📜 Updating Manifest: ${manifest.name}"
-                replaceTextInFile(manifest.absolutePath, "${renameConfig.templateName}.MainActivity", "${renameConfig.newTemplateAppId}.MainActivity")
-                replaceTextInFile(manifest.absolutePath, "android:name=\"${renameConfig.templateName}.", "android:name=\"${renameConfig.newTemplateAppId}.")
-                replaceTextInFile(manifest.absolutePath, "package=\"${renameConfig.templateName}\"", "package=\"${renameConfig.newTemplateAppId}\"")
-                replaceTextInFile(manifest.absolutePath, "package=\"${renameConfig.templateName}.", "package=\"${renameConfig.newTemplateAppId}.")
-            }
+def validateConfig = {
+    def appId = renameConfig.newTemplateAppId
+    def reserved = ["as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if",
+                    "in", "interface", "is", "null", "object", "package", "return", "super",
+                    "this", "throw", "true", "try", "typealias", "typeof", "val", "var", "when",
+                    "while", "new", "int", "default", "public", "private", "static"]
+    def parts = appId.tokenize(".")
+    if (!(appId ==~ /[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+/) || parts.any { reserved.contains(it) }) {
+        throw new GradleException("newTemplateAppId '${appId}' must look like com.company.app (lowercase, no Kotlin/Java keywords).")
+    }
+    if (parts.first() == renameConfig.templateName) {
+        throw new GradleException("newTemplateAppId must not start with '${renameConfig.templateName}.'")
+    }
+    if (!(renameConfig.newTemplateName ==~ /[A-Za-z][A-Za-z0-9_-]*/)) {
+        throw new GradleException("newTemplateName may only contain letters, digits, '_' and '-'.")
+    }
+    if (!(renameConfig.newMaterialThemeName ==~ /[A-Z][A-Za-z0-9]*/)) {
+        throw new GradleException("newMaterialThemeName must be a PascalCase identifier.")
+    }
+    def unsupported = ["useKoin", "useKtor", "useComposeMultiplatform"].findAll { !renameConfig[it] }
+    if (unsupported) {
+        throw new GradleException("${unsupported.join(', ')} = false is not supported: the template code depends on it. Nothing was changed.")
+    }
+}
 
-            // build.gradle.kts
-            def moduleGradle = new File(subproj.projectDir, "build.gradle.kts")
-            if (moduleGradle.exists()) {
-                def text = moduleGradle.text
-                text = text.replaceAll(/namespace\s*=\s*"${renameConfig.templateName}"/, "namespace = \"${renameConfig.newTemplateAppId}\"")
-                text = text.replaceAll(/namespace\s*=\s*"${renameConfig.templateName}\.([^"]+)"/, "namespace = \"${renameConfig.newTemplateAppId}.\$1\"")
-                text = text.replaceAll(/applicationId\s*=\s*"${renameConfig.templateAppId}"/, "applicationId = \"${renameConfig.newTemplateAppId}\"")
-                text = text.replaceAll(/baseName\s*=\s*"${renameConfig.templateName}"/, "baseName = \"${renameConfig.newTemplateName.toLowerCase()}\"")
-                text = text.replaceAll(/packageOfResClass\s*=\s*"${renameConfig.templateName}\.([^"]+)"/, "packageOfResClass = \"${renameConfig.newTemplateAppId}.\$1\"")
-                text = text.replaceAll(/mainClass\s*=\s*"${renameConfig.templateName}\.([^"]+)"/, "mainClass = \"${renameConfig.newTemplateAppId}.\$1\"")
-                text = text.replaceAll(/packageName\s*=\s*"${renameConfig.templateName}\.([^"]+)"/, "packageName = \"${renameConfig.newTemplateAppId}.\$1\"")
-                moduleGradle.text = text
-            }
-        }
-
-        // Project settings
-        replaceTextInFile("${rootDir}/settings.gradle.kts", "rootProject.name = \"KMPStarter\"", "rootProject.name = \"${renameConfig.newTemplateName}\"")
-        
-        // Root build.gradle.kts
-        def rootGradle = new File("${rootDir}/build.gradle.kts")
-        if (rootGradle.exists()) {
-            rootGradle.text = rootGradle.text.replaceAll(/namespace\s*=\s*"${renameConfig.templateName}"/, "namespace = \"${renameConfig.newTemplateAppId}\"")
-        }
-
-        // Extra UI and Resources
-        replaceTextInFile("${rootDir}/apps/androidApp/src/main/res/values/strings.xml", ">KMPStarter<", ">${renameConfig.newTemplateName}<")
-        replaceTextInFile("${rootDir}/apps/webApp/src/wasmJsMain/resources/index.html", "<title>KMPStarter</title>", "<title>${renameConfig.newTemplateName}</title>")
-        replaceTextInFile("${rootDir}/core/designsystem/src/commonMain/composeResources/values/strings.xml", ">KMPStarter<", ">${renameConfig.newTemplateName}<")
-        
-        // Catch all remaining "template." strings in Kotlin/Java files
-        fileTree(dir: rootDir, include: ["**/*.kt", "**/*.java", "**/*.kts"]).each { file ->
-            if (file.path.contains(".gradle") || file.path.contains(".idea") || file.path.contains("buildscripts") || file.path.contains("build")) return
-            replaceTextInFile(file.absolutePath, "${renameConfig.templateName}.", "${renameConfig.newTemplateAppId}.")
-        }
-
-        // iOS Bundle Identifiers
-        def pbxproj = file("${rootDir}/iosApp/iosApp.xcodeproj/project.pbxproj")
-        if (pbxproj.exists()) {
-             replaceTextInFile(pbxproj.absolutePath, "BUNDLE_IDENTIFIER = ${renameConfig.templateName}.iosApp", "BUNDLE_IDENTIFIER = ${renameConfig.newTemplateAppId}.iosApp")
-             replaceTextInFile(pbxproj.absolutePath, "PRODUCT_BUNDLE_IDENTIFIER = ${renameConfig.templateName}.iosApp", "PRODUCT_BUNDLE_IDENTIFIER = ${renameConfig.newTemplateAppId}.iosApp")
-        }
-
-        // Documentation/READMEs
-        def readmes = ["README.md", "README_jp.md", "README_bd.md", "README_in.md"]
-        readmes.each { readme ->
-            replaceTextInFile("${rootDir}/${readme}", "# KMPStarter", "# ${renameConfig.newTemplateName}")
-            replaceTextInFile("${rootDir}/${readme}", "## Why KMPStarter?", "## Why ${renameConfig.newTemplateName}?")
-            replaceTextInFile("${rootDir}/${readme}", "## なぜ KMPStarter？", "## なぜ ${renameConfig.newTemplateName}？")
-            replaceTextInFile("${rootDir}/${readme}", "## কেন KMPStarter?", "## কেন ${renameConfig.newTemplateName}?")
-            replaceTextInFile("${rootDir}/${readme}", "## KMPStarter क्यों?", "## ${renameConfig.newTemplateName} क्यों?")
+def replaceReferences = {
+    def oldName = java.util.regex.Pattern.quote(renameConfig.templateName)
+    def appId = renameConfig.newTemplateAppId
+    projectFiles(rootDir, []).each { File file ->
+        def extension = file.name.substring(file.name.lastIndexOf('.') + 1)
+        if (!sourceExtensions.contains(extension)) return
+        editText(file) { String text ->
+            text.replace(renameConfig.templateAppId, appId)
+                    // "template.core..." but not "something.template"
+                    .replaceAll(/(?<![A-Za-z0-9_.])${oldName}(?=\.[A-Za-z])/, appId)
+                    // a bare "package template"
+                    .replaceAll(/(?m)(?<=^package )${oldName}(?=\r?$)/, appId)
+                    .replace(renameConfig.templateMaterialThemeName, renameConfig.newMaterialThemeName)
+                    .replace(renameConfig.templateProjectName, renameConfig.newTemplateName)
         }
     }
+
+    def oldProjectName = renameConfig.templateProjectName
+    def newProjectName = renameConfig.newTemplateName
+    ["README.md", "README_jp.md", "README_bd.md", "README_in.md"].each { readme ->
+        editText(file("${rootDir}/${readme}")) { String text -> text.replace(oldProjectName, newProjectName) }
+    }
+}
+
+def removeMarkers = {
+    projectFiles(rootDir, []).findAll { it.name.endsWith(".kt") }.each { File file ->
+        removeLines(file, "^\\s*// </?(tv|wear|auto|xr)>")
+    }
+}
+
+def moveSourcePackages = {
+    def templateName = renameConfig.templateName
+    def newPath = renameConfig.newTemplateAppId.replace(".", "/")
+    def oldPackageDirs = projectFiles(rootDir, [])
+            .collect { File file ->
+                def path = file.absolutePath.replace(File.separator, "/")
+                def match = path =~ /^(.*\/src\/[^\/]+\/(?:kotlin|java))\/${templateName}\//
+                match ? match[0][1] : null
+            }
+            .findAll { it != null }
+            .unique()
+
+    oldPackageDirs.each { String sourceRoot ->
+        def oldDir = new File(sourceRoot, templateName)
+        def newDir = new File(sourceRoot, newPath)
+        println "📦 Moving ${rootDir.toPath().relativize(oldDir.toPath())} -> ${newPath}"
+        projectFiles(oldDir, []).each { File source ->
+            def target = new File(newDir, oldDir.toPath().relativize(source.toPath()).toString())
+            target.parentFile.mkdirs()
+            java.nio.file.Files.move(source.toPath(), target.toPath())
+        }
+        oldDir.deleteDir()
+    }
+}
+
+// Deletes a form factor's screen and every block marked "// <marker>" ... "// </marker>".
+def removeFormFactor = { String marker, String enumEntry, String screen ->
+    println "🧹 Removing ${screen}"
+    def designSystem = "${rootDir}/core/designsystem/src/commonMain/kotlin/${renameConfig.templateName}/core/designsystem"
+    ["AdaptiveMainScreen.kt", "ViewScreen.kt"].each { name ->
+        def source = file("${designSystem}/screens/${name}")
+        editText(source) { String text ->
+            text.replaceAll(/(?ms)^[ \t]*\/\/ <${marker}>\r?\n.*?^[ \t]*\/\/ <\/${marker}>\r?\n/, "")
+        }
+        removeLines(source, "\\.formfactors\\.${screen}\$")
+    }
+    removeLines(file("${designSystem}/model/FormFactorMode.kt"), "^\\s*${enumEntry},")
+    file("${designSystem}/screens/formfactors/${screen}.kt").delete()
+}
+
+def removeUnusedFeatures = {
+    if (!renameConfig.useAndroidTV) removeFormFactor("tv", "TV", "TvScreen")
+    if (!renameConfig.useWearOS) removeFormFactor("wear", "WEAR_OS", "WearOsScreen")
+    if (!renameConfig.useAndroidAutomotive) removeFormFactor("auto", "AUTOMOTIVE", "AutomotiveScreen")
+    if (!renameConfig.useAndroidXR) removeFormFactor("xr", "XR", "XrScreen")
+
+    def catalog = file("${rootDir}/gradle/libs.versions.toml")
+    if (!renameConfig.useRoomKmp) {
+        println "🧹 Removing Room"
+        removeLines(catalog, /^room\s*=|^androidx-room-/)
+    }
+    if (!renameConfig.useAndroidXR) {
+        println "🧹 Removing Android XR"
+        removeLines(catalog, /^xr-|^androidx-xr/)
+        removeLines(file("${rootDir}/core/designsystem/build.gradle.kts"), /libs\.androidx\.xr\.|\/\/ XR Support/)
+        fileTree(dir: "${rootDir}/core/designsystem/src/androidMain", include: "**/SpatialWrapper.android.kt").each { wrapper ->
+            editText(wrapper) { String text ->
+                def header = text.substring(0, text.indexOf("import "))
+                header + """import androidx.compose.runtime.Composable
+
+@Composable
+actual fun SpatialWrapper(content: @Composable () -> Unit) {
+    content()
+}
+"""
+            }
+        }
+    }
+}
+
+def removeSetupScript = {
+    removeLines(file("${rootDir}/build.gradle.kts"), /buildscripts\/setup\.gradle/)
+    // This workflow tests renameTemplate, which no longer exists afterwards.
+    file("${rootDir}/.github/workflows/template_change_test.yml").delete()
+    file("${rootDir}/buildscripts/setup.gradle").delete()
 }
 
 /**
@@ -247,125 +246,36 @@ tasks.register('replaceTemplateReferences') {
  */
 tasks.register('applyAppIcons') {
     group "Template Setup"
-    description "Applies branding icons from /branding/{env} to all platform modules"
-    
+    description "Applies branding icons from /branding/{env} to all platform modules (-Penv=prod|stg|debug)"
+
     doLast {
         def env = project.hasProperty("env") ? project.property("env") : "prod"
-        def brandingDir = file("${rootDir}/branding/${env}")
-        
+        def brandingDir = new File(rootDir, "branding/${env}")
+
         if (!brandingDir.exists()) {
             throw new GradleException("Branding directory not found for environment: ${env}. Please create branding/${env}/")
         }
 
+        def androidSourceSet = env == "debug" ? "debug" : env == "stg" ? "staging" : "main"
+        def targets = [
+                android: "apps/androidApp/src/${androidSourceSet}/res",
+                ios    : "iosApp/iosApp/Assets.xcassets/AppIcon.appiconset",
+                desktop: "apps/desktopApp/src/jvmMain/resources",
+                web    : "apps/webApp/src/wasmJsMain/resources",
+        ]
+
         println "🎨 Applying branding icons for environment: ${env}..."
-
-        // 1. Android
-        def androidSource = file("${brandingDir}/android")
-        if (androidSource.exists()) {
-            def androidTargetDir = "main"
-            if (env == "debug") androidTargetDir = "debug"
-            if (env == "stg") androidTargetDir = "staging"
-            
-            def androidResDir = file("${rootDir}/apps/androidApp/src/${androidTargetDir}/res")
-            if (!androidResDir.exists()) {
-                androidResDir = file("${rootDir}/app/src/${androidTargetDir}/res")
-            }
-            println "🤖 Updating Android icons (${androidResDir})..."
-            copy {
-                from androidSource
-                into androidResDir
-            }
-        }
-
-        // 2. iOS
-        def iosSource = file("${brandingDir}/ios")
-        if (iosSource.exists()) {
-            println "🍎 Updating iOS icons..."
-            copy {
-                from iosSource
-                into "${rootDir}/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset"
-            }
-        }
-
-        // 3. Desktop
-        def desktopSource = file("${brandingDir}/desktop")
-        if (desktopSource.exists()) {
-            def desktopResDir = file("${rootDir}/apps/desktopApp/src/jvmMain/resources")
-            if (!desktopResDir.exists()) {
-                desktopResDir = file("${rootDir}/common/src/jvmMain/resources")
-            }
-            println "💻 Updating Desktop icons (${desktopResDir})..."
-            copy {
-                from desktopSource
-                into desktopResDir
-            }
-        }
-
-        // 4. Web
-        def webSource = file("${brandingDir}/web")
-        if (webSource.exists()) {
-            def webResDir = file("${rootDir}/apps/webApp/src/wasmJsMain/resources")
-            if (!webResDir.exists()) {
-                webResDir = file("${rootDir}/common/src/wasmJsMain/resources")
-            }
-            println "🌐 Updating Web icons (${webResDir})..."
-            copy {
-                from webSource
-                into webResDir
-            }
-        }
-        
-        println "✅ Icons applied successfully for ${env}!"
-    }
-}
-
-/**
- * --------------------------------------------
- * CLEANUP DEPENDENCIES
- * --------------------------------------------
- */
-tasks.register('keepOrRemoveDependencies') {
-    group "Template Setup"
-    doLast {
-        def filesToClean = []
-        filesToClean << "${rootDir}/build.gradle.kts"
-        filesToClean << "${rootDir}/gradle/libs.versions.toml"
-        allSubprojects.each { filesToClean << "${it.projectDir}/build.gradle.kts" }
-
-        filesToClean.each { fileName ->
-            if (!renameConfig.useKoin) removeTextFromFile(fileName, "koin")
-            if (!renameConfig.useKtor) removeTextFromFile(fileName, "ktor")
-            if (!renameConfig.useRoomKmp) removeTextFromFile(fileName, "room")
-            if (!renameConfig.useComposeMultiplatform) {
-                removeTextFromFile(fileName, "compose.multiplatform")
-                removeTextFromFile(fileName, "compose.compiler")
-            }
-            if (!renameConfig.useAndroidXR) removeTextFromFile(fileName, "xr")
-            if (!renameConfig.useAndroidTV) removeTextFromFile(fileName, "tv")
-            if (!renameConfig.useWearOS) removeTextFromFile(fileName, "wear")
-            if (!renameConfig.useAndroidAutomotive) removeTextFromFile(fileName, "car")
-        }
-
-        // Smart source file deletion based on form factor toggles
-        def formFactorDir = file("${rootDir}/core/designsystem/src/commonMain/kotlin/template/core/designsystem/screens/formfactors")
-        if (formFactorDir.exists()) {
-            if (!renameConfig.useAndroidTV) {
-                delete("${formFactorDir}/TvScreen.kt")
-                println "🗑️ Removed TvScreen.kt (useAndroidTV = false)"
-            }
-            if (!renameConfig.useWearOS) {
-                delete("${formFactorDir}/WearOsScreen.kt")
-                println "🗑️ Removed WearOsScreen.kt (useWearOS = false)"
-            }
-            if (!renameConfig.useAndroidAutomotive) {
-                delete("${formFactorDir}/AutomotiveScreen.kt")
-                println "🗑️ Removed AutomotiveScreen.kt (useAndroidAutomotive = false)"
-            }
-            if (!renameConfig.useAndroidXR) {
-                delete("${formFactorDir}/XrScreen.kt")
-                delete("${rootDir}/core/designsystem/src/commonMain/kotlin/template/core/designsystem/components/SpatialWrapper.kt")
-                delete("${rootDir}/core/designsystem/src/androidMain/kotlin/template/core/designsystem/components/SpatialWrapper.android.kt")
-                println "🗑️ Removed XR classes and SpatialWrapper (useAndroidXR = false)"
+        targets.each { platform, target ->
+            def source = new File(brandingDir, platform)
+            def icons = source.exists() ? fileTree(source).matching { exclude "**/.gitkeep" } : null
+            if (icons == null || icons.empty) {
+                println "  - ${platform}: no files in branding/${env}/${platform}, skipped"
+            } else {
+                copy {
+                    from icons
+                    into "${rootDir}/${target}"
+                }
+                println "  - ${platform}: copied to ${target}"
             }
         }
     }
@@ -376,25 +286,22 @@ tasks.register('keepOrRemoveDependencies') {
  * MAIN ENTRY POINT
  * --------------------------------------------
  */
-tasks.register("cleanupSetup") {
-    doLast {
-        removeTextFromFile("${rootDir}/build.gradle.kts", "setup.gradle")
-        delete("${rootDir}/buildscripts/setup.gradle")
-    }
-}
-
 tasks.register('renameTemplate') {
     group "Template Setup"
-    dependsOn(
-            deepClean,
-            checkProjectPathChange,
-            renamePackageTasks.collect { tasks.named(it) },
-            keepOrRemoveDependencies,
-            replaceTemplateReferences,
-            "cleanupSetup"
-    )
+    description "Renames packages, app id, app name and theme. Run once."
     doLast {
-        println("✅ KMPStarter successfully converted to ${renameConfig.newTemplateAppId}")
-        println("🚀 Next steps: Re-sync Gradle and run ./gradlew clean build")
+        // Order matters, so these are plain sequential steps rather than task dependencies.
+        validateConfig()
+        removeUnusedFeatures()
+        removeMarkers()
+        replaceReferences()
+        moveSourcePackages()
+        performDeepClean()
+        // Web package names follow the project name, so the old lock file no longer matches.
+        new File(rootDir, "kotlin-js-store").deleteDir()
+        removeSetupScript()
+
+        println("✅ ${renameConfig.templateProjectName} successfully converted to ${renameConfig.newTemplateName} (${renameConfig.newTemplateAppId})")
+        println("🚀 Next steps: Re-sync Gradle and run ./gradlew assemble")
     }
 }

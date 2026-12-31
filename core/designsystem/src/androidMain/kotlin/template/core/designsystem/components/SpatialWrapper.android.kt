@@ -27,19 +27,17 @@ package template.core.designsystem.components
 import androidx.compose.runtime.Composable
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.Subspace
-import androidx.xr.compose.subspace.MovePolicy
-import androidx.xr.compose.subspace.ResizePolicy
 import androidx.xr.compose.subspace.SpatialPanel
 import androidx.xr.compose.subspace.layout.SubspaceModifier
+import androidx.xr.compose.subspace.layout.movable
+import androidx.xr.compose.subspace.layout.resizable
 
 @Composable
 actual fun SpatialWrapper(content: @Composable () -> Unit) {
     if (LocalSpatialCapabilities.current.isSpatialUiEnabled) {
         Subspace {
             SpatialPanel(
-                modifier = SubspaceModifier,
-                dragPolicy = MovePolicy(),
-                resizePolicy = ResizePolicy(),
+                modifier = SubspaceModifier.movable().resizable(),
             ) {
                 content()
             }

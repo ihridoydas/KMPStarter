@@ -10,6 +10,7 @@
 		ED7B944F2C00742100858C73 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED7B944E2C00742100858C73 /* iOSApp.swift */; };
 		ED7B94512C00742100858C73 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED7B94502C00742100858C73 /* ContentView.swift */; };
 		ED7B945A2C007B0000858C73 /* navigationImpl.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ED7B94592C007B0000858C73 /* navigationImpl.framework */; };
+		ED7B945C2C00742100858C73 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ED7B945B2C00742100858C73 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -18,6 +19,7 @@
 		ED7B94502C00742100858C73 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = source.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		ED7B94522C00742100858C73 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		ED7B94592C007B0000858C73 /* navigationImpl.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = navigationImpl.framework; sourceTree = "<group>"; };
+		ED7B945B2C00742100858C73 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,6 +56,7 @@
 			children = (
 				ED7B944E2C00742100858C73 /* iOSApp.swift */,
 				ED7B94502C00742100858C73 /* ContentView.swift */,
+				ED7B945B2C00742100858C73 /* Assets.xcassets */,
 				ED7B94522C00742100858C73 /* Info.plist */,
 			);
 			path = iosApp;
@@ -118,6 +121,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ED7B945C2C00742100858C73 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

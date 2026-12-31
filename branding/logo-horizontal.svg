@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3400 1024">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B1464"/><stop offset="0.55" stop-color="#6C3BFF"/><stop offset="1" stop-color="#FF5C7A"/></linearGradient></defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <path d="M 372,314 L 372,710" stroke="#FFFFFF" stroke-width="108" stroke-linecap="round" fill="none"/>
+  <path d="M 476,500 L 636,322" stroke="#5EEAD4" stroke-width="108" stroke-linecap="round" fill="none"/>
+  <path d="M 500,546 L 640,702" stroke="#FFC857" stroke-width="108" stroke-linecap="round" fill="none"/>
+  <path d="M 700,440 Q 716,496 772,512 Q 716,528 700,584 Q 684,528 628,512 Q 684,496 700,440 Z" fill="#FFFFFF"/>
+  <text x="1200" y="626" font-family="'SF Pro Display','Inter','Segoe UI',Arial,sans-serif" font-size="320" font-weight="800" fill="#6C3BFF">KMP<tspan font-weight="400"> Starter</tspan></text>
+</svg>

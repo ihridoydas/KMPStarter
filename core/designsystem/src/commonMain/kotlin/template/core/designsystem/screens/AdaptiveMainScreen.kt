@@ -70,16 +70,21 @@ fun AdaptiveMainScreen(title: String = "KMPStarter Adaptive UI", onActionClicked
     var selectedMode by rememberSaveable { mutableStateOf(FormFactorMode.ADAPTIVE) }
 
     when (selectedMode) {
+        // <tv>
         FormFactorMode.TV -> {
             TvScreen(onItemSelected = { selectedMode = FormFactorMode.ADAPTIVE })
             return
         }
+        // </tv>
 
+        // <wear>
         FormFactorMode.WEAR_OS -> {
             WearOsScreen(onActionClicked = { selectedMode = FormFactorMode.ADAPTIVE })
             return
         }
+        // </wear>
 
+        // <auto>
         FormFactorMode.AUTOMOTIVE -> {
             AutomotiveScreen(
                 onNavigationClick = { selectedMode = FormFactorMode.ADAPTIVE },
@@ -87,11 +92,14 @@ fun AdaptiveMainScreen(title: String = "KMPStarter Adaptive UI", onActionClicked
             )
             return
         }
+        // </auto>
 
+        // <xr>
         FormFactorMode.XR -> {
             XrScreen(onSpatialAction = { selectedMode = FormFactorMode.ADAPTIVE })
             return
         }
+        // </xr>
 
         FormFactorMode.ADAPTIVE -> {}
     }
@@ -124,12 +132,16 @@ fun AdaptiveMainScreen(title: String = "KMPStarter Adaptive UI", onActionClicked
                                 Text(stringResource(Res.string.get_started))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // <wear>
                                 Button(onClick = { selectedMode = FormFactorMode.WEAR_OS }) {
                                     Text(stringResource(Res.string.watch))
                                 }
+                                // </wear>
+                                // <xr>
                                 Button(onClick = { selectedMode = FormFactorMode.XR }) {
                                     Text(stringResource(Res.string.xr))
                                 }
+                                // </xr>
                             }
                         }
                     }
@@ -153,15 +165,21 @@ fun AdaptiveMainScreen(title: String = "KMPStarter Adaptive UI", onActionClicked
                                     Text(stringResource(Res.string.explore_tablet))
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    // <tv>
                                     Button(onClick = { selectedMode = FormFactorMode.TV }) {
                                         Text(stringResource(Res.string.tv))
                                     }
+                                    // </tv>
+                                    // <auto>
                                     Button(onClick = { selectedMode = FormFactorMode.AUTOMOTIVE }) {
                                         Text(stringResource(Res.string.auto))
                                     }
+                                    // </auto>
+                                    // <xr>
                                     Button(onClick = { selectedMode = FormFactorMode.XR }) {
                                         Text(stringResource(Res.string.xr))
                                     }
+                                    // </xr>
                                 }
                             }
                         }
@@ -185,26 +203,34 @@ fun AdaptiveMainScreen(title: String = "KMPStarter Adaptive UI", onActionClicked
                                         stringResource(Res.string.form_factors),
                                         style = MaterialTheme.typography.titleMedium,
                                     )
+                                    // <tv>
                                     Button(onClick = {
                                         selectedMode = FormFactorMode.TV
                                     }, modifier = Modifier.fillMaxWidth()) {
                                         Text(stringResource(Res.string.tv_mode))
                                     }
+                                    // </tv>
+                                    // <auto>
                                     Button(onClick = {
                                         selectedMode = FormFactorMode.AUTOMOTIVE
                                     }, modifier = Modifier.fillMaxWidth()) {
                                         Text(stringResource(Res.string.automotive_mode))
                                     }
+                                    // </auto>
+                                    // <wear>
                                     Button(onClick = {
                                         selectedMode = FormFactorMode.WEAR_OS
                                     }, modifier = Modifier.fillMaxWidth()) {
                                         Text(stringResource(Res.string.wear_os_mode))
                                     }
+                                    // </wear>
+                                    // <xr>
                                     Button(onClick = {
                                         selectedMode = FormFactorMode.XR
                                     }, modifier = Modifier.fillMaxWidth()) {
                                         Text(stringResource(Res.string.xr_spatial_mode))
                                     }
+                                    // </xr>
                                 }
                             }
                             // Main Content area

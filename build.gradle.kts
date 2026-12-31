@@ -7,6 +7,7 @@ import java.io.File
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.androidLibrary) apply false
+    alias(libs.plugins.android.builtin.kotlin) apply false
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
@@ -61,6 +62,12 @@ subprojects {
     }
 
     plugins.withType<LibraryPlugin> {
+    }
+
+    // Library modules declare no wasm executable (linking them standalone fails), which this
+    // Compose check rejects. Re-enable it in a module that gains wasmJs UI tests.
+    tasks.matching { it.name == "checkComposeUiTestConfigurationForWasmJs" }.configureEach {
+        enabled = false
     }
 
     tasks.withType<KotlinCompile>().configureEach {
