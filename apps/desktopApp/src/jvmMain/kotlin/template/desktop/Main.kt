@@ -24,16 +24,26 @@
 */
 package template.desktop
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import org.jetbrains.skia.Image
 import template.navigation.impl.App
 import template.navigation.impl.doInitKoin
 
 fun main() = application {
     doInitKoin()
+    val icon = remember {
+        val bytes = checkNotNull(Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png"))
+            .use { it.readBytes() }
+        BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
+    }
     Window(
         onCloseRequest = ::exitApplication,
         title = "KMPStarter Desktop",
+        icon = icon,
     ) {
         App()
     }

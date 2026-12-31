@@ -15,9 +15,9 @@ Put your full resource structure here.
 - For legacy icons, include the various `mipmap-hdpi`, `mipmap-xhdpi`, etc., folders.
 
 **Target Mapping:**
-- `debug` copies to `app/src/debug/res/`
-- `stg` copies to `app/src/staging/res/`
-- `prod` copies to `app/src/main/res/`
+- `debug` copies to `apps/androidApp/src/debug/res/`
+- `stg` copies to `apps/androidApp/src/staging/res/`
+- `prod` copies to `apps/androidApp/src/main/res/`
 
 ### 2. `ios/`
 Put the contents of your `AppIcon.appiconset` here (all sizes + `Contents.json`).
@@ -26,12 +26,12 @@ Put the contents of your `AppIcon.appiconset` here (all sizes + `Contents.json`)
 ### 3. `desktop/`
 Put your launcher icons here.
 - File names: `icon.png`, `icon.ico` (Windows), `icon.icns` (Mac).
-- Automatically copies to `common/src/jvmMain/resources/`.
+- Automatically copies to `apps/desktopApp/src/jvmMain/resources/`.
 
 ### 4. `web/`
 Put your web icons here.
 - File names: `favicon.ico`, `icon.png`.
-- Automatically copies to `common/src/wasmJsMain/resources/`.
+- Automatically copies to `apps/webApp/src/wasmJsMain/resources/`.
 
 ---
 

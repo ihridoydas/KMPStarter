@@ -31,6 +31,11 @@ compose.desktop {
             )
             packageName = "desktopApp"
             packageVersion = "1.0.0"
+
+            val icons = project.file("src/jvmMain/resources")
+            macOS { iconFile.set(icons.resolve("icon.icns")) }
+            windows { iconFile.set(icons.resolve("icon.ico")) }
+            linux { iconFile.set(icons.resolve("icon.png")) }
         }
     }
 }
