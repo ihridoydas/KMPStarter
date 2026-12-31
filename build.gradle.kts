@@ -52,6 +52,12 @@ subprojects {
     plugins.withType<LibraryPlugin> {
     }
 
+    // Library modules declare no wasm executable (linking them standalone fails), which this
+    // Compose check rejects. Re-enable it in a module that gains wasmJs UI tests.
+    tasks.matching { it.name == "checkComposeUiTestConfigurationForWasmJs" }.configureEach {
+        enabled = false
+    }
+
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
